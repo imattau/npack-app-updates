@@ -47,6 +47,7 @@ and enables it. To remove the active plugin, run
 `omarchy plugin remove case.npack-updates` before removing the npack package.
 The package release workflow publishes a signed npack release when a matching
 `v<version>` tag is pushed. The workflow uses the publisher key above by
-default; set `NOSTR_PUBLISHER` only to override it. Configure `NOSTR_RELAYS` as
-a repository variable, and `NOSTR_SECRET_KEY` in the protected `release`
-environment for the matching publisher.
+default; set `NOSTR_PUBLISHER` only to override it. It uses the same five
+default relays as the npack configuration, with optional `NOSTR_RELAYS`
+repository variable overrides. Set `NOSTR_SECRET_KEY` in the protected
+`release` environment for the matching publisher.
