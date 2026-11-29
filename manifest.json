@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "case.npack-updates",
+  "name": "Npack Updates",
+  "version": "1.0.0",
+  "author": "case",
+  "description": "Checks installed npack applications for updates and opens the npack GUI.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Npack Updates",
+    "description": "Shows npack app update status and opens the npack GUI.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}
