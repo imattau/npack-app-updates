@@ -41,7 +41,7 @@ jq -n \
     app:{summary:"Show npack application updates in the Omarchy bar",
       description:"An Omarchy bar widget that checks the current user’s npack packages and opens the npack GUI. Install the package, then run npack-omarchy-updates-activate to add and enable the widget.",
       homepage:"https://github.com/lostcause/npack-app-updates",license:"MIT",
-      categories:["System","PackageManager"],
+      categories:["Omarchy-Plugins","System","PackageManager"],
       icon:"share/icons/hicolor/scalable/apps/npack-omarchy-updates.svg",
       release_date:$date}}' > "$manifest"
 
