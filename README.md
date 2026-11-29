@@ -22,12 +22,31 @@ widget reports an error and does not change installed packages.
 Install from the public repository with Omarchy's plugin manager:
 
 ```sh
-omarchy plugin add https://github.com/<owner>/npack-app-updates.git --enable
+omarchy plugin add https://github.com/imattau/npack-app-updates.git --enable
 ```
 
-Replace `<owner>` with the GitHub account that hosts this repository. You can
-also install from a local checkout using Omarchy's plugin development workflow.
+You can also install from a local checkout using Omarchy's plugin development
+workflow.
 
 ## License
 
 This plugin is distributed under the MIT License. See [LICENSE](LICENSE).
+
+## Install through npack
+
+Install the package from your configured npack publisher and then activate it
+in Omarchy:
+
+```sh
+npack install npub1g3vdg46zq7xpkmtdnta7l8u9684zd2p4e9wrp3xd7wv4xk7vq03svh653x/npack-omarchy-updates --user
+npack-omarchy-updates-activate
+```
+
+The activation command copies the plugin into Omarchy's user plugin directory
+and enables it. To remove the active plugin, run
+`omarchy plugin remove case.npack-updates` before removing the npack package.
+The package release workflow publishes a signed npack release when a matching
+`v<version>` tag is pushed. The workflow uses the publisher key above by
+default; set `NOSTR_PUBLISHER` only to override it. Configure `NOSTR_RELAYS` as
+a repository variable, and `NOSTR_SECRET_KEY` in the protected `release`
+environment for the matching publisher.

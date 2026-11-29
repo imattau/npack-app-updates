@@ -11,6 +11,7 @@ BarWidget {
 
   property string checkState: "unknown"
   property string checkOutput: ""
+  property string checkError: ""
   property bool popupOpen: false
   property bool autoChecks: setting("autoChecks", true)
   readonly property color foregroundColor: bar ? bar.foreground : Commons.Color.foreground
@@ -36,8 +37,16 @@ BarWidget {
   function refresh() {
     if (checkProcess.running) return
     checkOutput = ""
+    checkError = ""
     checkState = "checking"
     checkProcess.running = true
+  }
+
+  function errorDetail() {
+    var detail = String(checkError || checkOutput || "").trim()
+    if (!detail) return strings.t("errorNoDetails")
+    var lines = detail.split(/\r?\n/)
+    return lines[lines.length - 1].replace(/^Error:\s*/i, "")
   }
 
   function openNpack() {
@@ -102,11 +111,16 @@ BarWidget {
 
   Process {
     id: checkProcess
-    command: ["bash", "-c", "set -o pipefail; timeout 45s npack update --check --user | head -c 16384"]
+    command: ["bash", "-c", "timeout 45s npack update --check --user"]
     stdout: StdioCollector {
       id: checkStdout
       waitForEnd: true
       onStreamFinished: root.checkOutput = String(text || "").slice(0, 16384)
+    }
+    stderr: StdioCollector {
+      id: checkStderr
+      waitForEnd: true
+      onStreamFinished: root.checkError = String(text || "").slice(0, 16384)
     }
     onExited: function(exitCode) {
       if (exitCode !== 0) {
@@ -114,8 +128,7 @@ BarWidget {
         return
       }
       var output = String(checkStdout.text || root.checkOutput || "").toLowerCase()
-      root.checkState = output.indexOf("available") !== -1 && output.indexOf("up to date") === -1
-        ? "updates" : "current"
+      root.checkState = output.indexOf("update(s) available") !== -1 ? "updates" : "current"
     }
   }
 
@@ -231,6 +244,7 @@ BarWidget {
           title: root.statusHeadline()
           meta: strings.t("heroMeta")
           detail: root.statusDetail()
+          + (root.checkState === "error" ? " · " + root.errorDetail() : "")
           foreground: root.foregroundColor
         }
       }
