@@ -23,5 +23,7 @@
   "tooltipCurrent": "Npack apps are up to date",
   "tooltipError": "Could not check npack app updates",
   "tooltipUnknown": "Npack update status is unknown",
-  "errorNoDetails": "The update check failed. Check npack and relay configuration."
+  "errorNoDetails": "The update check failed. Check npack and relay configuration.",
+  "errorTimeout": "Timed out waiting for Nostr relays.",
+  "errorMissing": "npack was not found on PATH."
 }

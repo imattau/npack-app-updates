@@ -12,14 +12,57 @@ BarWidget {
   property string checkState: "unknown"
   property string checkOutput: ""
   property string checkError: ""
+  property int lastExitCode: 0
+  property int retryAttempts: 0
   property bool popupOpen: false
   property bool autoChecks: setting("autoChecks", true)
+  readonly property bool checking: checkState === "checking" || checkProcess.running
   readonly property color foregroundColor: bar ? bar.foreground : Commons.Color.foreground
   readonly property string shellFontFamily: bar ? bar.fontFamily : Style.font.family
 
   Commons.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
+  }
+
+  function close() {
+    popupOpen = false
+  }
+
+  function peers() {
+    var items = bar && typeof bar.moduleWidgets === "function"
+      ? bar.moduleWidgets(moduleName) : []
+    return items && items.length > 0 ? items : [root]
+  }
+
+  function primaryPeer() {
+    return peers()[0] || root
+  }
+
+  function isPrimaryPeer() {
+    return primaryPeer() === root
+  }
+
+  function applyCheckState(state, output, error, exitCode) {
+    checkState = state
+    checkOutput = output
+    checkError = error
+    lastExitCode = exitCode
+  }
+
+  function broadcastCheckState(state, output, error, exitCode) {
+    var items = peers()
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && typeof items[i].applyCheckState === "function")
+        items[i].applyCheckState(state, output, error, exitCode)
+    }
+  }
+
+  function syncFromPrimary() {
+    var primary = primaryPeer()
+    if (!primary || primary === root) return
+    if (primary.checkState !== "unknown")
+      applyCheckState(primary.checkState, primary.checkOutput, primary.checkError, primary.lastExitCode)
   }
 
   function persistSettings(values) {
@@ -35,18 +78,44 @@ BarWidget {
   }
 
   function refresh() {
+    var primary = primaryPeer()
+    if (primary !== root && typeof primary.runCheck === "function") {
+      primary.runCheck(true)
+      return
+    }
+    runCheck(true)
+  }
+
+  function runCheck(manual) {
     if (checkProcess.running) return
-    checkOutput = ""
-    checkError = ""
-    checkState = "checking"
+    retryTimer.stop()
+    if (manual) retryAttempts = 0
+    broadcastCheckState("checking", "", "", 0)
     checkProcess.running = true
   }
 
+  function scheduleRetry() {
+    if (!root.autoChecks || !isPrimaryPeer()) return
+    var delays = [20000, 60000, 180000]
+    if (retryAttempts >= delays.length) return
+    retryTimer.interval = delays[retryAttempts]
+    retryAttempts += 1
+    retryTimer.restart()
+  }
+
   function errorDetail() {
-    var detail = String(checkError || checkOutput || "").trim()
+    if (lastExitCode === 124) return strings.t("errorTimeout")
+    if (lastExitCode === 127) return strings.t("errorMissing")
+    var detail = String(checkError || "").trim()
     if (!detail) return strings.t("errorNoDetails")
     var lines = detail.split(/\r?\n/)
-    return lines[lines.length - 1].replace(/^Error:\s*/i, "")
+    var lastLine = ""
+    for (var i = lines.length - 1; i >= 0; i--) {
+      var trimmed = lines[i].trim()
+      if (trimmed) { lastLine = trimmed; break }
+    }
+    if (!lastLine) return strings.t("errorNoDetails")
+    return lastLine.replace(/^Error:\s*/i, "").slice(0, 200)
   }
 
   function openNpack() {
@@ -94,41 +163,88 @@ BarWidget {
 
   function toggleAutoChecks() {
     var next = !autoChecks
-    autoChecks = next
+    var items = peers()
+    for (var i = 0; i < items.length; i++) {
+      if (items[i]) items[i].autoChecks = next
+    }
+    if (!next) retryTimer.stop()
     persistSettings({ autoChecks: next })
+  }
+
+  onBarChanged: {
+    if (bar) syncFromPrimary()
   }
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
   Timer {
+    id: startupTimer
+    interval: 1500
+    repeat: false
+    running: root.autoChecks
+    onTriggered: {
+      if (root.isPrimaryPeer()) root.runCheck(false)
+      else root.syncFromPrimary()
+    }
+  }
+
+  Timer {
+    id: periodicTimer
     interval: 21600000
     repeat: true
     running: root.autoChecks
-    triggeredOnStart: true
-    onTriggered: root.refresh()
+    onTriggered: {
+      if (root.isPrimaryPeer()) root.runCheck(false)
+    }
+  }
+
+  Timer {
+    id: retryTimer
+    repeat: false
+    onTriggered: {
+      if (root.autoChecks && root.isPrimaryPeer()) root.runCheck(false)
+    }
   }
 
   Process {
     id: checkProcess
-    command: ["bash", "-c", "timeout 45s npack update --check --user"]
+    command: ["bash", "-c", "timeout 120s npack update --check --user"]
     stdout: StdioCollector {
       id: checkStdout
       waitForEnd: true
-      onStreamFinished: root.checkOutput = String(text || "").slice(0, 16384)
+      onStreamFinished: {
+        var out = String(text || "").slice(0, 16384)
+        root.checkOutput = out
+        if (!checkProcess.running && root.lastExitCode === 0 && root.checkState !== "unknown" && root.checkState !== "checking") {
+          var nextState = out.toLowerCase().indexOf("update(s) available") !== -1 ? "updates" : "current"
+          root.broadcastCheckState(nextState, out, root.checkError, 0)
+        }
+      }
     }
     stderr: StdioCollector {
       id: checkStderr
       waitForEnd: true
-      onStreamFinished: root.checkError = String(text || "").slice(0, 16384)
+      onStreamFinished: {
+        var err = String(text || "").slice(0, 16384)
+        root.checkError = err
+        if (!checkProcess.running && root.checkState === "error") {
+          root.broadcastCheckState("error", root.checkOutput, err, root.lastExitCode)
+        }
+      }
     }
     onExited: function(exitCode) {
+      var out = String(checkStdout.text || root.checkOutput || "").slice(0, 16384)
+      var err = String(checkStderr.text || root.checkError || "").slice(0, 16384)
       if (exitCode !== 0) {
-        root.checkState = "error"
+        root.broadcastCheckState("error", out, err, exitCode)
+        root.scheduleRetry()
         return
       }
-      var output = String(checkStdout.text || root.checkOutput || "").toLowerCase()
-      root.checkState = output.indexOf("update(s) available") !== -1 ? "updates" : "current"
+      root.retryAttempts = 0
+      retryTimer.stop()
+      var nextState = out.toLowerCase().indexOf("update(s) available") !== -1 ? "updates" : "current"
+      root.broadcastCheckState(nextState, out, err, 0)
     }
   }
 
@@ -267,10 +383,11 @@ BarWidget {
 
         Button {
           width: parent.width - parent.children[0].width - parent.spacing
-          text: checkProcess.running ? strings.t("checkingButton") : strings.t("checkNow")
+          text: root.checking ? strings.t("checkingButton") : strings.t("checkNow")
           iconText: "󰑐"
+          iconSpinning: root.checking
           foreground: root.foregroundColor
-          enabled: !checkProcess.running
+          enabled: !root.checking
           horizontalPadding: Style.space(10)
           verticalPadding: Style.space(9)
           onClicked: root.refresh()
