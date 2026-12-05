@@ -34,17 +34,24 @@ This plugin is distributed under the MIT License. See [LICENSE](LICENSE).
 
 ## Install through npack
 
-Install the package from your configured npack publisher and then activate it
-in Omarchy:
+With `npack` 0.13.0 or newer, installing into your user store automatically
+copies the plugin into `~/.config/omarchy/plugins/case.npack-updates` and
+enables it when you grant the `post-install-script` capability:
 
 ```sh
 npack install npub1g3vdg46zq7xpkmtdnta7l8u9684zd2p4e9wrp3xd7wv4xk7vq03svh653x/npack-omarchy-updates --user
+```
+
+If you install system-wide, skip the post-install hook, or already have a
+non-npack copy in `~/.config/omarchy/plugins/case.npack-updates`, run the
+manual activation command (pass `--force` to replace an unmanaged copy):
+
+```sh
 npack-omarchy-updates-activate
 ```
 
-The activation command copies the plugin into Omarchy's user plugin directory
-and enables it. To remove the active plugin, run
-`omarchy plugin remove case.npack-updates` before removing the npack package.
+To remove the active plugin, run `omarchy plugin remove case.npack-updates`
+before removing the npack package.
 The package release workflow publishes a signed npack release when a matching
 `v<version>` tag is pushed. The workflow uses the publisher key above by
 default; set `NOSTR_PUBLISHER` only to override it. It uses the same five

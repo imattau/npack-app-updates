@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "case.npack-updates",
   "name": "Npack Updates",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "case",
   "description": "Checks installed npack applications for updates and opens the npack GUI.",
   "kinds": ["bar-widget"],

@@ -23,6 +23,7 @@ root="$work/root"
 mkdir -p "$root/bin" "$root/share/npack-omarchy-updates/plugin/i18n" \
   "$root/share/icons/hicolor/scalable/apps"
 install -m 0755 "$repo_root/packaging/activate-plugin.sh" "$root/bin/npack-omarchy-updates-activate"
+install -m 0755 "$repo_root/packaging/post-install.sh" "$root/share/npack-omarchy-updates/post-install.sh"
 install -m 0644 "$repo_root/manifest.json" "$repo_root/BarWidget.qml" \
   "$repo_root/LICENSE" "$repo_root/README.md" "$root/share/npack-omarchy-updates/plugin/"
 install -m 0644 "$repo_root/i18n/en.json" "$root/share/npack-omarchy-updates/plugin/i18n/"
@@ -38,8 +39,9 @@ jq -n \
   '{publisher:$publisher,name:"npack-omarchy-updates",version:$version,
     artifact:$artifact,sha256:"",dependencies:[],conflicts:[],os:"linux",arch:"any",format:"npk",
     runtime_requires:[],provides:[],
+    post_install:[{action:"run-script",path:"share/npack-omarchy-updates/post-install.sh"}],
     app:{summary:"Show npack application updates in the Omarchy bar",
-      description:"An Omarchy bar widget that checks the current user’s npack packages and opens the npack GUI. Install the package, then run npack-omarchy-updates-activate to add and enable the widget.",
+      description:"An Omarchy bar widget that checks the current user’s npack packages and opens the npack GUI. Requires npack 0.13.0 or newer. Install with npack --user and allow post-install-script to add and enable the widget automatically. A system install or a pre-existing unmanaged copy needs npack-omarchy-updates-activate.",
       homepage:"https://github.com/lostcause/npack-app-updates",license:"MIT",
       categories:["Omarchy-Plugins","System","PackageManager"],
       icon:"share/icons/hicolor/scalable/apps/npack-omarchy-updates.svg",
